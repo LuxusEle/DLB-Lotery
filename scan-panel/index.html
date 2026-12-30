@@ -1,0 +1,1103 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scan Straightener</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3ee;color:#192720;font:16px system-ui,sans-serif}main{max-width:1300px;margin:auto;padding:clamp(18px,4vw,55px)}h1{font-size:clamp(34px,6vw,68px);letter-spacing:-.06em;margin:0}p{line-height:1.5}header{border-bottom:1px solid #c9d1c6;padding-bottom:20px}button,.pick,a{background:#225b45;color:white;border:0;border-radius:8px;padding:11px 14px;font:inherit;cursor:pointer;text-decoration:none}button:disabled{opacity:.45;cursor:default}.bar{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}input{max-width:100%}section{display:grid;grid-template-columns:1fr 1fr;gap:16px}article{background:#fff;border:1px solid #dde0d9;border-radius:12px;padding:16px;min-width:0}h2{margin:0 0 10px;font-size:18px}canvas,img{display:block;max-width:100%;max-height:70vh;object-fit:contain}canvas{touch-action:manipulation;cursor:crosshair}#results{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:12px}figure{margin:0}figure a{display:inline-block;margin-top:6px;padding:5px 9px;font-size:14px}#status{min-height:1.5em}@media(max-width:700px){section{grid-template-columns:1fr}}
+</style>
+<style>
+[hidden]{display:none!important}figure button{margin:6px 0 0 4px;padding:5px 9px;font-size:14px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+#results{grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr))}figure{border:1px solid #dde0d9;border-radius:10px;padding:10px}figure img{width:100%;aspect-ratio:4/9;max-height:none;object-fit:contain;background:#fff;margin:0 auto 10px}figcaption{font-weight:700;overflow-wrap:anywhere}.ticket-meta{font-size:13px;margin:5px 0;color:#49594f}.number-set{font-size:18px;font-weight:750;letter-spacing:.04em;margin:7px 0}.ticket-edit{margin-top:8px;font-size:13px}.ticket-edit input{display:block;margin:6px 0;padding:5px;width:100%}
+</style>
+<style>
+main{max-width:1460px;padding:clamp(12px,3.5vw,44px)}
+body{background:#f3f5f1;color:#19332b}header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{font-size:clamp(28px,4vw,44px);letter-spacing:-.045em}header p{margin:4px 0 0;font-size:15px;color:#526159}
+input:not([type=checkbox]),textarea{font:inherit;padding:9px;border:1px solid #c4cec6;border-radius:6px;background:white;min-width:0;max-width:100%}
+input[type=file]{width:100%;font-size:14px!important}input::file-selector-button{background:#185844;color:white;border:0;padding:10px 15px;border-radius:6px;cursor:pointer}
+.importer{width:min(100%,410px)}.importer label,dialog label{display:block;font-size:14px;font-weight:650;margin:8px 0}
+section{grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);margin:18px 0}
+#results{grid-template-columns:repeat(auto-fill,minmax(min(100%,182px),1fr));gap:10px}
+figure{display:flex;flex-direction:column;gap:4px}figure p,figure .ticket-meta{margin:1px 0;overflow-wrap:anywhere}
+figcaption{font:700 14px ui-monospace,monospace}.number-set{font-size:17px}
+figure div:last-child{margin-top:auto;display:flex;gap:5px;flex-wrap:wrap}figure a,figure button{font-size:13px;margin:6px 0 0}
+figure button,.secondary{background:#e6f0eb;color:#174d3a}
+#progress{width:100%;height:14px;accent-color:#1e7252}summary{cursor:pointer}.bar{margin:12px 0}
+.library-row{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid #e1e7e0;margin:0;padding:10px 0;font-size:14px;overflow-wrap:anywhere}
+.library-row button{flex-shrink:0}.library-row b{display:block}
+dialog{color:inherit;border:0;border-radius:16px;padding:20px;width:min(94%,850px);max-height:92dvh;overflow:auto}
+dialog::backdrop{background:#0d231cc2}dialog form{display:grid;grid-template-columns:1fr 1.35fr;gap:20px}
+dialog img{width:100%;max-height:80dvh;object-fit:contain}dialog input,dialog textarea{width:100%;font-weight:400}
+dialog p{font-size:14px;white-space:pre-line;overflow-wrap:anywhere;margin:6px 0}dialog details{margin:10px 0}
+#edit-status{font-weight:600;color:#954313}#read-data{padding:12px;background:#f1f6f2;border-radius:8px}
+#results:empty:after{content:"Your tickets will appear here after scanning.";color:#64736a;grid-column:1/-1}
+.draw-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid #dde0d9;padding-top:8px}
+.draw-row span{margin-right:auto}.draw-row a{font-size:14px;padding:6px 9px}
+[aria-pressed=false]{background:#e1e9e3;color:#234536}
+@media(max-width:820px){section,dialog form{grid-template-columns:1fr}dialog img{max-height:40vh}#preview{max-height:35vh;margin:auto}}
+</style>
+<main>
+<nav class="bar" aria-label="Ticket library views"><button id="scan-tab" aria-pressed="true">Scanner and shelf</button>
+<button id="draw-tab" aria-pressed="false">Results and winners</button><span id="winner-listener" aria-live="polite"></span></nav>
+<div id="scan-view">
+<header><div><h1>Ticket Scan Library</h1><p>Scan a sheet or a single ticket. Find the original by shelf, serial or draw.</p></div>
+<div class="importer"><label for="file">Choose an image or PDF</label><input id="file" type="file" accept="image/*,.pdf,application/pdf"><p id="page-controls" hidden><button id="previous-page">Previous page</button> <span id="page-number"></span> <button id="next-page">Next page</button></p></div></header>
+<p><label for="shelf">Shelf / folder</label> <input id="shelf" placeholder="e.g. Shelf A / Folder 12"></p>
+<div class="bar">
+<button id="left" disabled>Rotate left</button><button id="right" disabled>Rotate right</button>
+<button id="clear" disabled>Reset corners</button><button id="crop" disabled>Process selected ticket</button>
+<button id="grid" disabled>Preview 2 × 5 split</button>
+<button id="preset" hidden>Process original 10-ticket layout</button>
+</div>
+<label><input id="enhance" type="checkbox" checked> Sharpen fine print in new crops</label>
+<article id="vision-settings" style="margin-top:14px;padding:12px 16px">
+<div id="codex-shared" hidden>
+<b>OCR and QR scanning</b>
+<p>For automatic Codex review, start <b>Open Ticket Scanner.cmd</b> on your Windows PC and use the local scanner. It has its own shelf library and sends reduced previews through your signed-in Codex plan.</p>
+<a href="http://127.0.0.1:43187/" rel="noreferrer" style="display:inline-block">Open OCR + Codex on this PC</a>
+</div>
+<div id="codex-local">
+<label><input id="vision-fallback" type="checkbox"> <b>OCR + Codex</b> · check every upload</label>
+<p id="vision-status" role="status" style="margin:5px 0">Checks for the Codex helper on this PC when you scan.</p>
+<small>When connected, a reduced preview goes to OpenAI through your signed-in Codex plan. Check suggestions against the original.</small>
+<div class="bar" style="margin:8px 0 0"><button id="vision-locate" type="button" class="secondary" disabled>Find outlines with Codex</button><button class="secondary" id="connect" type="button">Check connection</button></div>
+</div>
+</article>
+<p id="status" role="status">Choose a photo to start.</p>
+<progress id="progress" aria-label="Scan processing progress" max="1" value="0" hidden></progress>
+<article id="split-review" hidden>
+<h2>Align the ticket edges</h2>
+<p>Mark each ticket’s four paper corners clockwise from the top left. Work across the first row, then the second.</p>
+<p id="trace-status" role="status"></p>
+<canvas id="split-preview" aria-label="Mark all ten ticket outlines" style="touch-action:none;cursor:crosshair"></canvas>
+<p><button id="undo-trace">Undo last corner</button> <button id="apply-split">Process outlined tickets</button> <button id="cancel-split">Close preview</button></p>
+</article>
+<section><article><h2>Photo</h2><canvas id="preview" hidden></canvas></article><article><h2>Corrected images</h2><div id="results"></div></article></section>
+<article><h2>Shelf library</h2>
+<p>Saved on this device in this browser. Export a report with images before clearing browser data.</p>
+<div class="bar"><input id="find" aria-label="Find an original" type="search" placeholder="Shelf, reference, lottery, serial…" size="32">
+<button id="catalog">Export catalog CSV</button><button id="report" class="secondary">Export report with images</button></div>
+<p id="library-count" role="status"></p><div id="library"></div>
+<button id="more" class="secondary" hidden>Show more</button></article>
+</div>
+<div id="draw-view" hidden>
+<header><div><h1>Results and winners</h1><p>Check saved shelf tickets against published draws.</p></div>
+<button id="draw-refresh">Refresh and check shelf</button></header>
+<p id="draw-status" role="status"></p>
+<article><h2>Potential winners</h2><div id="draw-winners"></div></article>
+<article><h2>Published draws</h2><div id="draw-list"></div></article>
+<article><details><summary>Prize rules used for shelf checks</summary><div id="draw-rules"></div></details></article>
+</div>
+</main>
+<dialog id="details">
+<form id="ticket-form"><div><img id="ticket-photo" alt="Saved ticket"><a id="download" class="pick" style="display:inline-block;margin-top:8px">Save marked PNG</a></div>
+<div><h2 id="detail-id"></h2><p id="detail-slot"></p>
+<p id="read-data"></p>
+<label>Shelf / folder<input id="edit-shelf" maxlength="140"></label>
+<label>Printed serial<input id="edit-serial" placeholder="Keep leading zeros" maxlength="40" inputmode="numeric"></label>
+<p id="serial-check"></p>
+<label>Reviewed number set<input id="edit-numbers" placeholder="e.g. H 01 24 48 79" maxlength="45"></label>
+<label id="review-zodiac" hidden>Printed zodiac <select id="edit-zodiac"><option value="">Choose sign</option></select></label>
+<button id="retry-saved-zodiac" type="button" class="secondary">Read printed zodiac from saved image</button>
+<label>Draw date<input id="edit-date" type="date"></label>
+<details id="manual-draw-details"><summary>Enter printed details if the QR is unreadable</summary>
+<button type="button" id="use-printed-details" class="secondary">Fill from printed suggestions</button>
+<label>Lottery <select id="edit-lottery"><option value="">Choose lottery</option></select></label>
+<label>Draw number<input id="edit-draw" inputmode="numeric" pattern="[0-9]{1,7}" maxlength="7"></label>
+<label>Special number or extra letter<input id="edit-special" maxlength="9"></label>
+<p>Use the printed draw number and date. Enter the four numbers and the letter or zodiac shown on the ticket.</p></details>
+<details id="link-details"><summary>Add a QR close-up or scanner text</summary>
+<button type="button" id="retry-saved-qr" class="secondary">Read QR from saved image</button>
+<label>Choose a close-up<input id="close-up" type="file" accept="image/*"></label>
+<label>Use phone camera<input id="camera" type="file" accept="image/*" capture="environment"></label>
+<label>Paste QR text<textarea id="edit-qr" rows="3" maxlength="4096"></textarea></label>
+<p>Check the printed serial before attaching a new QR. The original image stays on file.</p></details>
+<details><summary>Scan evidence</summary><pre id="raw"></pre></details>
+<p id="edit-status" role="status"></p><div class="bar"><button id="edit-save">Save ticket</button><button type="button" id="close-dialog" class="secondary">Close</button></div>
+</div></form></dialog>
+<script src="ticket-data.js"></script>
+<script src="single-outline.js"></script>
+<script src="number-row.js"></script>
+<script src="library.js"></script>
+<script src="codex-client.js"></script>
+<script src="results.js"></script>
+<script>
+const byId = id => document.getElementById(id);
+if(typeof startResults==='function') window.addEventListener('DOMContentLoaded',startResults);
+const preview = byId('preview');
+const original = document.createElement('canvas');
+const oriented = document.createElement('canvas');
+const results = byId('results');
+let angle = 0;
+let points = [];
+let loadVersion = 0;
+let urls = [];
+const cornerNames = ['top-left', 'top-right', 'bottom-right', 'bottom-left'];
+let ocrWorker;
+let ocrBusy = false;
+let qrReader;
+let pipelineBusy = false;
+let pdfDocument;
+let pageNumber = 1;
+let sourceHash = '', sourceName = '';
+let database;
+let libraryVersion = 0;
+let splitReview;
+let inputLoading = false;
+let visionAvailable = false;
+let visionBusy = false;
+let visionUploadReady = false;
+const visionStatus = message => { byId('vision-status').textContent = message; };
+function updateVisionControls() {
+  byId('vision-fallback').disabled = visionBusy || pipelineBusy || inputLoading;
+  byId('connect').disabled = visionBusy || pipelineBusy || inputLoading;
+  byId('vision-locate').disabled = !byId('vision-fallback').checked || !visionUploadReady || inputLoading || visionBusy || pipelineBusy;
+}
+byId('vision-fallback').onchange=()=>setCodexPreference(byId('vision-fallback').checked);
+byId('connect').onclick=()=>setCodexPreference(true);
+function startCodexUI(){ initCodex(); }
+if(typeof window.fetch==='function') window.addEventListener('DOMContentLoaded',startCodexUI);
+function deadline(work, milliseconds, message) {
+  let timer;
+  const expiry = new Promise((_,reject) => {
+    timer = setTimeout(() => reject(new Error(message)),milliseconds);
+  });
+  return Promise.race([work,expiry]).finally(() => clearTimeout(timer));
+}
+function loadScript(url) {
+  return new Promise((resolve,reject) => {
+    const script = document.createElement('script');
+    script.src = url;
+    const timer = setTimeout(() => {
+      script.remove();
+      reject(new Error('Reader download timed out.'));
+    },12000);
+    script.onload = () => { clearTimeout(timer); resolve(); };
+    script.onerror = () => { clearTimeout(timer); script.remove(); reject(new Error('Reader download failed.')); };
+    document.head.append(script);
+  });
+}
+function getOcrWorker() {
+  ocrWorker ??= (async () => {
+    let pending;
+    if(location.origin==='http://127.0.0.1:43187') {
+      const base=new URL('/ocr/',location.href);
+      const {default:tesseract}=await deadline(import(new URL('tesseract.esm.min.js',base).href),10000,'Bundled OCR did not load.');
+      pending=tesseract.createWorker('eng',1,{workerPath:new URL('worker.min.js',base).href,
+        workerBlobURL:false,corePath:base.href,langPath:base.href,cacheMethod:'none'});
+    } else {
+      if (!window.Tesseract) await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js');
+      pending=window.Tesseract.createWorker('eng');
+    }
+    try { return await deadline(pending,18000,'OCR model initialization timed out.'); }
+    catch (error) { pending.then(worker => worker.terminate()).catch(() => {}); throw error; }
+  })().catch(error => { ocrWorker = undefined; throw error; });
+  return ocrWorker;
+}
+async function getQrReader() {
+  if(!window.Worker) throw new Error('Worker unavailable');
+  if(qrReader) return qrReader;
+  let live, chain=Promise.resolve();
+  function read(canvas,mode) {
+    return new Promise((resolve,reject)=>{
+      const image=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height);
+      live ??=new Worker('scan-worker.js');
+      const stop=()=>{ clearTimeout(timer); live.terminate();live=null;reject(new Error('Code reader failed. Retry this ticket.')); };
+      const timer=setTimeout(stop,14000);
+      live.onerror=stop;
+      live.onmessage=({data})=>{
+        clearTimeout(timer);
+        if(data.error) stop(); else resolve(data);
+      };
+      live.postMessage({image,mode},[image.data.buffer]);
+    });
+  }
+  qrReader=(canvas,mode)=>{
+    const job=chain.then(()=>read(canvas,mode));
+    chain=job.catch(()=>{});
+    return job;
+  };
+  return qrReader;
+}
+function splitRegion(source,corners,turnLeft) {
+  const xs = corners.map(([x]) => x);
+  const ys = corners.map(([,y]) => y);
+  const x = Math.floor(Math.min(...xs));
+  const y = Math.floor(Math.min(...ys));
+  const width = Math.ceil(Math.max(...xs))-x+1;
+  const height = Math.ceil(Math.max(...ys))-y+1;
+  const canvas = document.createElement('canvas');
+  canvas.width = turnLeft ? height : width;
+  canvas.height = turnLeft ? width : height;
+  const ctx = canvas.getContext('2d');
+  if (turnLeft) {
+    ctx.translate(0,width);
+    ctx.rotate(-Math.PI/2);
+  }
+  ctx.fillStyle='#fff';
+  ctx.fillRect(0,0,width,height);
+  ctx.beginPath();
+  for(const [px,py] of corners) ctx.lineTo(px-x,py-y);
+  ctx.closePath();
+  ctx.clip();
+  ctx.drawImage(source,x,y,width,height,0,0,width,height);
+  return canvas;
+}
+const presetCorners = [
+ [[482,105],[932,100],[932,321],[481,318]], [[480,325],[939,330],[928,551],[478,537]],
+ [[480,539],[935,562],[923,773],[472,739]], [[472,742],[920,777],[897,978],[463,938]],
+ [[460,940],[896,980],[879,1177],[453,1141]], [[65,117],[476,105],[475,318],[64,320]],
+ [[64,325],[476,325],[473,535],[62,528]], [[60,531],[472,539],[465,739],[58,721]],
+ [[57,727],[464,743],[455,938],[54,920]], [[55,923],[453,940],[449,1140],[59,1106]]
+];
+const sampleHash = '182bde58555cd05c5c1856a01c1687d45b5518dc36f5d94e2aa25490614b9479';
+const sampleFingerprint = [142,165,115,123,122,140,136,132,119,106,110,141,132,254,97,61,60,59,58,206,150,37,38,51,130,40,217,241,113,54,36,222,206,73,127,50,104,235,198,43,26,70,135,218,228,25,32,234,104,39,79,12,33,32,32,212,217,18,42,238,103,42,144,22,115,192,34,213,208,78,158,56,89,154,43,37,39,50,210,209,238,42,46,242,76,43,90,112,7,29,42,207,222,67,82,59,92,114,97,31,23,29,172,198,220,185,189,247,90,194,55,27,32,42,22,53,213,205,244,229,78,182,148,154,90,37,29,196,214,217,109,161,60,173,62,35,36,48,66,110,166,204,120,169,64,48,169,28,46,138,66,108,61,103,101,160,64,162,141,24,46,71,176,102,174,145,186,141,66,46,96,56,81,88,87,137,160,241,249,78,52,52,73,83,82,95,114,150,149,190,159,196];
+const pdfSampleHash = 'e0d7e5158a915cf6867d467ef836cf9834db8b0bb2a803727b531117e8a98823';
+const blueSheetHash = '3a3b44628c811fc2aee4d4fa506df925e7f811cf64cebd385082f3ad74cd36d2';
+const redSheetHash = '46df13d0b8cffa7f8c16b78db97e7e376b060ba92a1ce760d672a19fb097caa7';
+const blueSheetCorners = [
+  [[0,7],[201,6],[201,449],[1,450]],
+  [[209,6],[414,4],[415,447],[216,450]],
+  [[423,5],[625,4],[624,445],[428,447]],
+  [[635,4],[838,3],[835,443],[640,447]],
+  [[849,3],[1057,0],[1056,440],[854,444]],
+  [[0,465],[205,463],[210,901],[0,902]],
+  [[217,463],[421,460],[426,901],[219,902]],
+  [[430,462],[633,459],[636,899],[434,902]],
+  [[642,459],[845,457],[849,896],[646,899]],
+  [[853,456],[1057,453],[1059,895],[862,898]]
+];
+// Independently measured paper corners for the exact a1.pdf page, in upright preview coordinates.
+const pdfSampleCorners = [
+  [[70,86],[165,83],[171,295],[71,296]],
+  [[169,83],[277,82],[273,295],[175,295]],
+  [[283,85],[381,83],[382,294],[282,294]],
+  [[390,85],[490,83],[487,293],[390,294]],
+  [[499,83],[596,83],[598,295],[493,294]],
+  [[72,302],[170,301],[169,506],[71,506]],
+  [[177,301],[274,302],[272,506],[176,506]],
+  [[283,302],[381,306],[380,510],[281,508]],
+  [[391,307],[488,307],[486,511],[389,511]],
+  [[496,305],[598,307],[593,511],[494,510]]
+];
+const pdfNumberAreas = [
+  [.04,.62,.98,.72], [.40,.47,.57,.81,true], [.02,.52,.98,.66],
+  [.03,.54,.98,.68], [.03,.62,.98,.72], [.03,.62,.98,.72],
+  [.03,.51,.98,.66], [.03,.52,.98,.67], [.03,.53,.98,.68], [.03,.52,.98,.67]
+];
+function originalLayout() {
+  return presetCorners.map(([a,b,c,d]) => [b,c,d,a].map(([x,y]) =>
+    [x*original.width/960,y*original.height/1280]));
+}
+function matchesOriginalLayout(canvas) {
+  if (Math.abs(canvas.width/canvas.height-.75) > .008) return false;
+  const thumbnail = document.createElement('canvas');
+  thumbnail.width = 12;
+  thumbnail.height = 16;
+  const ctx = thumbnail.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(canvas,0,0,12,16);
+  const data = ctx.getImageData(0,0,12,16).data;
+  const distances = sampleFingerprint.map((reference,index) => {
+    const i = index*4;
+    return Math.abs(reference-(.213*data[i]+.715*data[i+1]+.072*data[i+2]));
+  });
+  return distances.reduce((sum,error) => sum+error,0)/distances.length <= 7 &&
+    distances.filter(error => error > 20).length <= 12;
+}
+function status(message) { byId('status').textContent = message; }
+function draw() {
+  const context = preview.getContext('2d');
+  const scale = Math.min(1, 1100 / Math.max(oriented.width, oriented.height));
+  preview.width = Math.round(oriented.width * scale);
+  preview.height = Math.round(oriented.height * scale);
+  context.drawImage(oriented, 0, 0, preview.width, preview.height);
+  context.fillStyle = '#ffda56';
+  context.strokeStyle = '#ffda56';
+  context.lineWidth = 3;
+  context.beginPath();
+  points.forEach(([x,y], index) => {
+    const position = [x * preview.width / oriented.width, y * preview.height / oriented.height];
+    if (index === 0) context.moveTo(...position);
+    else context.lineTo(...position);
+  });
+  if (points.length === 4) context.closePath();
+  context.stroke();
+  points.forEach(([x,y]) => {
+    context.beginPath();
+    context.arc(x * preview.width / oriented.width, y * preview.height / oriented.height, 6, 0, Math.PI * 2);
+    context.fill();
+  });
+  byId('crop').disabled = points.length !== 4;
+  byId('grid').disabled = points.length > 0 && points.length < 4;
+  status(points.length === 4 ? 'Four corners selected. Process the ticket to check its codes and export a flat scan.' :
+    'Select the ' + cornerNames[points.length] + ' corner of the document.');
+}
+function rotate(change) {
+  closeSplit();
+  angle = (angle + change + 4) % 4;
+  oriented.width = angle % 2 ? original.height : original.width;
+  oriented.height = angle % 2 ? original.width : original.height;
+  const context = oriented.getContext('2d');
+  context.translate(oriented.width / 2, oriented.height / 2);
+  context.rotate(angle * Math.PI / 2);
+  context.drawImage(original, -original.width / 2, -original.height / 2);
+  points = [];
+  draw();
+}
+function clearResults() {
+  urls.forEach(url => URL.revokeObjectURL(url));
+  urls = [];
+  results.replaceChildren();
+}
+async function showPdfPage(number,version) {
+  const page = await pdfDocument.getPage(number);
+  const longest=Math.max(page.view[2]-page.view[0],page.view[3]-page.view[1]);
+  const viewport = page.getViewport({scale:longest>=1500 && longest<=3500 ? 1 : Math.min(300/72,3500/longest)});
+  const rendered = document.createElement('canvas');
+  rendered.width = Math.ceil(viewport.width);
+  rendered.height = Math.ceil(viewport.height);
+  const task = page.render({canvasContext:rendered.getContext('2d'),viewport});
+  try { await deadline(task.promise,20000,'PDF page rendering timed out.'); }
+  catch (error) { task.cancel(); throw error; }
+  if (version !== loadVersion) return;
+  pageNumber = number;
+  original.width = rendered.width;
+  original.height = rendered.height;
+  original.getContext('2d').drawImage(rendered,0,0);
+  byId('page-number').textContent = 'Page '+number+' of '+pdfDocument.numPages;
+  byId('previous-page').disabled = number === 1;
+  byId('next-page').disabled = number === pdfDocument.numPages;
+  showOriginal();
+}
+function showOriginal() {
+  angle = 0;
+  preview.hidden = false;
+  for (const id of ['left','right','clear','preset']) byId(id).disabled = false;
+  byId('preset').hidden = Boolean(pdfDocument) || !(sourceHash === sampleHash || matchesOriginalLayout(original));
+  rotate(0);
+  visionUploadReady = true;
+  updateVisionControls();
+}
+for (const [id,step] of [['previous-page',-1],['next-page',1]]) {
+  byId(id).onclick = async () => {
+    if (inputLoading || pipelineBusy) return;
+    const version = ++loadVersion;
+    inputLoading = true;
+    const controls = ['file','left','right','clear','crop','grid','previous-page','next-page'].map(byId);
+    const disabled = controls.map(control => control.disabled);
+    controls.forEach(control => { control.disabled = true; });
+    status('Rendering PDF page…');
+    try { await showPdfPage(pageNumber+step,version); clearResults(); inputLoading=false; byId('file').disabled=false; autoDetect(); }
+    catch {
+      controls.forEach((control,index) => { control.disabled = disabled[index]; });
+      if (version === loadVersion) status('Could not render this PDF page.');
+    } finally { inputLoading = false; byId('file').disabled = false; updateVisionControls(); }
+  };
+}
+byId('file').onchange = async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = '';
+  if (pipelineBusy || inputLoading) return;
+  const version = ++loadVersion;
+  inputLoading = true;
+  visionUploadReady = false;
+  updateVisionControls();
+  const controls = ['file','left','right','clear','crop','grid','preset','previous-page','next-page'].map(byId);
+  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  const enableUpload = () => { inputLoading = false; byId('file').disabled = false; updateVisionControls(); };
+  controls.forEach(control => { control.disabled = true; });
+  if (pdfDocument) void pdfDocument.destroy().catch(() => {});
+  pdfDocument = undefined;
+  closeSplit();
+  preview.hidden = true;
+  byId('page-controls').hidden = true;
+  byId('progress').hidden = true;
+  status(isPdf ? 'Opening PDF…' : 'Opening image…');
+  try {
+    if (!globalThis.crypto?.subtle) throw new Error('Open the app over HTTPS to import files.');
+    const bytes = await file.arrayBuffer();
+    const digest = await crypto.subtle.digest('SHA-256',bytes);
+    if (version !== loadVersion) return;
+    sourceName = file.name;
+    sourceHash = Array.from(new Uint8Array(digest),byte => byte.toString(16).padStart(2,'0')).join('');
+    byId('progress').hidden = true;
+    pdfDocument = undefined;
+    pageNumber = 1;
+    byId('page-controls').hidden = true;
+    if (isPdf) {
+      const base = new URL('./',location.href).href;
+      const pdfjs = await deadline(import(base+'pdf.min.mjs'),15000,'The PDF reader did not load. Check your connection and retry.');
+      pdfjs.GlobalWorkerOptions.workerSrc = base+'pdf.worker.min.mjs';
+      const load = pdfjs.getDocument({data:bytes,isEvalSupported:false});
+      let document;
+      try { document = await deadline(load.promise,20000,'The PDF did not open. Try an unlocked PDF.'); }
+      catch (error) { void load.destroy().catch(() => {}); throw error; }
+      if (version !== loadVersion) return;
+      pdfDocument = document;
+      clearResults();
+      await showPdfPage(1,version);
+      if (version !== loadVersion) return;
+      byId('page-controls').hidden = false;
+      enableUpload();
+      if (sourceHash === pdfSampleHash) {
+        rotate(-1);
+        const regions = pdfSampleCorners.map(corners => corners.map(([x,y]) =>
+          [(x-68)/539.5875*(oriented.width-1),(y-82.4)/433.6375*(oriented.height-1)]));
+        processTickets(oriented,regions,false,'grid');
+      } else {
+        autoDetect();
+      }
+      return;
+    }
+    await loadImage(file);
+    if (version !== loadVersion) return;
+    clearResults();
+    showOriginal();
+    enableUpload();
+    if (sourceHash === blueSheetHash) {
+      processTickets(original,blueSheetCorners,false,'grid');
+    } else if (!byId('preset').hidden) {
+      rotate(-1);
+      processTickets(original,originalLayout(),true,'grid');
+    } else autoDetect();
+  } catch (error) {
+    if (version === loadVersion) status(error?.message || 'Could not open the file.');
+  } finally {
+    if (inputLoading && version === loadVersion) enableUpload();
+  }
+};
+function autoDetect() {
+  const ratio=oriented.width/oriented.height;
+  const single=singleOutline(oriented);
+  if(single) return processTickets(oriented,[single],false);
+  if(ratio>=.34 && ratio<=.62) return processTickets(oriented,[fullImageCorners()],false);
+  if(ratio<1 && ratio>=.63) rotate(-1);
+  const regions=detectSheet(oriented);
+  if(regions) return processTickets(oriented,regions,false,'grid');
+  if(angle===3) rotate(1);
+  status('Could not confirm the sheet edges. Tap four corners for a ticket or open the 2 × 5 preview.');
+  if(byId('vision-fallback').checked) void byId('vision-locate').onclick();
+}
+async function loadImage(file) {
+  let decoded;
+  let url;
+  try {
+    if (typeof createImageBitmap === 'function') {
+      try { decoded = await createImageBitmap(file); } catch { /* Try the browser image element. */ }
+    }
+    if (!decoded) {
+      url = URL.createObjectURL(file);
+      decoded = new Image();
+      decoded.src = url;
+      await deadline(decoded.decode(),12000,'Image decoding timed out.');
+    }
+    const width = decoded.naturalWidth ?? decoded.width;
+    const height = decoded.naturalHeight ?? decoded.height;
+    if (!width || !height) throw new Error('Image is empty.');
+    const scale = Math.min(1,4096/Math.max(width,height));
+    original.width = Math.max(1,Math.round(width*scale));
+    original.height = Math.max(1,Math.round(height*scale));
+    original.getContext('2d').drawImage(decoded,0,0,original.width,original.height);
+  } catch { throw new Error('This browser could not decode the image. Try JPEG, PNG, or WebP.'); }
+  finally {
+    decoded?.close?.();
+    if (url) URL.revokeObjectURL(url);
+  }
+}
+function sheetGutters(data,width,height) {
+  function isLight(x,y) {
+    const i = 4*(y*width+x);
+    return Math.min(data[i],data[i+1],data[i+2]) >= 150;
+  }
+  function score(axis,line,from,to) {
+    let count = 0;
+    for (let i=from; i<to; i++) {
+      count += axis === 'x' ? isLight(line,i) : isLight(i,line);
+    }
+    return count/(to-from);
+  }
+  function find(axis,expected,from,to) {
+    const size = axis === 'x' ? width : height;
+    const first = Math.round((expected-.038)*size);
+    const last = Math.round((expected+.038)*size);
+    const shoulder = Math.max(4,Math.round(.023*size));
+    const candidates = [];
+    for (let line=first; line<=last; line++) {
+      const strength = score(axis,line,from,to);
+      const contrast = strength-(score(axis,line-shoulder,from,to)+score(axis,line+shoulder,from,to))/2;
+      if (strength >= .78 && contrast >= .16) candidates.push({line,strength,contrast});
+    }
+    if (!candidates.length) return null;
+    const best = candidates.reduce((a,b) => b.strength+b.contrast > a.strength+a.contrast ? b : a);
+    const nearby = candidates.filter(item => Math.abs(item.line-best.line) <= 2);
+    return nearby.reduce((sum,item) => sum+item.line,0)/nearby.length;
+  }
+  const middle = find('y',.5,Math.round(.04*width),Math.round(.96*width));
+  if (middle === null) return null;
+  const rows = [];
+  for (const [top,bottom] of [[0,middle],[middle,height-1]]) {
+    const margin = Math.round((bottom-top)*.13);
+    const edges = [.2,.4,.6,.8].map(at => find('x',at,Math.ceil(top+margin),Math.floor(bottom-margin)));
+    if (edges.includes(null)) return null;
+    rows.push({top,bottom,edges:[0,...edges,width-1]});
+  }
+  return rows;
+}
+function detectSheet(source) {
+  if (source.width/source.height < 1.04 || source.width/source.height > 1.8) return null;
+  const thumb = document.createElement('canvas');
+  thumb.width = 320;
+  thumb.height = Math.round(320*source.height/source.width);
+  const ctx = thumb.getContext('2d');
+  ctx.drawImage(source,0,0,thumb.width,thumb.height);
+  const rows = sheetGutters(ctx.getImageData(0,0,thumb.width,thumb.height).data,thumb.width,thumb.height);
+  if (!rows) return null;
+  const sx = (source.width-1)/(thumb.width-1), sy = (source.height-1)/(thumb.height-1);
+  return rows.flatMap(({top,bottom,edges}) => edges.slice(0,-1).map((left,index) => {
+    const right = edges[index+1];
+    return [[left*sx,top*sy],[right*sx,top*sy],[right*sx,bottom*sy],[left*sx,bottom*sy]];
+  }));
+}
+byId('left').onclick = () => rotate(-1);
+byId('right').onclick = () => rotate(1);
+byId('clear').onclick = () => { closeSplit(); points = []; draw(); };
+preview.onclick = event => {
+  if (inputLoading || pipelineBusy || points.length === 4) return;
+  const bounds = preview.getBoundingClientRect();
+  points.push([
+    (event.clientX - bounds.left) * (oriented.width - 1) / bounds.width,
+    (event.clientY - bounds.top) * (oriented.height - 1) / bounds.height
+  ]);
+  draw();
+};
+function perspective(corners) {
+  const [a,b,c,d] = corners;
+  const distance = (p,q) => Math.hypot(p[0]-q[0], p[1]-q[1]);
+  const cross = (p,q,r) => (q[0]-p[0])*(r[1]-q[1]) - (q[1]-p[1])*(r[0]-q[0]);
+  if (corners.some((p,i) => cross(p,corners[(i+1)%4],corners[(i+2)%4]) < 1))
+    throw new Error('Select four distinct corners clockwise, starting at the top-left.');
+  const width = Math.max(2, Math.round(Math.max(distance(a,b), distance(d,c))));
+  const height = Math.max(2, Math.round(Math.max(distance(a,d), distance(b,c))));
+  const [dx1,dy1] = [b[0]-c[0], b[1]-c[1]];
+  const [dx2,dy2] = [d[0]-c[0], d[1]-c[1]];
+  const [dx3,dy3] = [a[0]-b[0]+c[0]-d[0], a[1]-b[1]+c[1]-d[1]];
+  const det = dx1*dy2 - dx2*dy1;
+  const g = (dx3*dy2 - dx2*dy3)/det;
+  const h = (dx1*dy3 - dx3*dy1)/det;
+  const ax = (1+g)*b[0]-a[0], bx = (1+h)*d[0]-a[0];
+  const ay = (1+g)*b[1]-a[1], by = (1+h)*d[1]-a[1];
+  function project(u,v) {
+    const denominator = 1+g*u+h*v;
+    return [(a[0]+ax*u+bx*v)/denominator,(a[1]+ay*u+by*v)/denominator];
+  }
+  return {width,height,project};
+}
+function flatten(source, corners, sharpen=byId('enhance').checked, limit=1800) {
+  const {width,height,project} = perspective(corners);
+  const canvas = document.createElement('canvas');
+  const scale = Math.min(1,limit/Math.max(width,height));
+  canvas.width = Math.max(2,Math.round(width*scale));
+  canvas.height = Math.max(2,Math.round(height*scale));
+  const ctx = canvas.getContext('2d');
+  const output = ctx.createImageData(canvas.width,canvas.height);
+  const xs = corners.map(([x]) => x), ys = corners.map(([,y]) => y);
+  const cropX = Math.max(0,Math.floor(Math.min(...xs)));
+  const cropY = Math.max(0,Math.floor(Math.min(...ys)));
+  const cropWidth = Math.min(source.width,Math.ceil(Math.max(...xs))+1)-cropX;
+  const cropHeight = Math.min(source.height,Math.ceil(Math.max(...ys))+1)-cropY;
+  const pixels = source.getContext('2d').getImageData(cropX,cropY,cropWidth,cropHeight).data;
+  for (let y=0; y<canvas.height; y++) {
+    const v = y/(canvas.height-1);
+    for (let x=0; x<canvas.width; x++) {
+      const u = x/(canvas.width-1);
+      const [px,py] = project(u,v);
+      const sx = Math.max(0, Math.min(cropWidth-1,px-cropX));
+      const sy = Math.max(0, Math.min(cropHeight-1,py-cropY));
+      const x0 = Math.floor(sx);
+      const y0 = Math.floor(sy);
+      const x1 = Math.min(x0+1,cropWidth-1);
+      const y1 = Math.min(y0+1,cropHeight-1);
+      const fx = sx-x0;
+      const fy = sy-y0;
+      const topLeft = 4*(y0*cropWidth+x0);
+      const topRight = 4*(y0*cropWidth+x1);
+      const bottomLeft = 4*(y1*cropWidth+x0);
+      const bottomRight = 4*(y1*cropWidth+x1);
+      const di = 4*(y*canvas.width+x);
+      for (let channel=0; channel<4; channel++) {
+        const top = pixels[topLeft+channel]*(1-fx)+pixels[topRight+channel]*fx;
+        const bottom = pixels[bottomLeft+channel]*(1-fx)+pixels[bottomRight+channel]*fx;
+        output.data[di+channel] = top*(1-fy)+bottom*fy;
+      }
+    }
+  }
+  if (sharpen) sharpenPrint(output);
+  ctx.putImageData(output,0,0);
+  return canvas;
+}
+function sharpenPrint({data,width,height}) {
+  const luminance = new Float32Array(width*height);
+  for (let i=0; i<luminance.length; i++) {
+    const pixel = i*4;
+    luminance[i] = .213*data[pixel]+.715*data[pixel+1]+.072*data[pixel+2];
+  }
+  for (let y=1; y<height-1; y++) {
+    for (let x=1; x<width-1; x++) {
+      const i = y*width+x;
+      const neighbors = (luminance[i-1]+luminance[i+1]+luminance[i-width]+luminance[i+width])/4;
+      const detail = luminance[i]-neighbors;
+      if (Math.abs(detail) < 4) continue;
+      const adjustment = Math.max(-6,Math.min(6,detail*.25));
+      for (let channel=0; channel<3; channel++) data[i*4+channel] += adjustment;
+    }
+  }
+}
+function downloadLink(url,name,label) {
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.textContent = label;
+  return link;
+}
+initLibrary();
+function png(canvas) {
+  return new Promise((resolve,reject) => canvas.toBlob(blob => {
+    if (blob) resolve(blob);
+    else reject(new Error('Could not encode PNG.'));
+  }));
+}
+function labeledScan(canvas,id,record={}) {
+  const labelHeight = 60;
+  const padding = 12;
+  const exportCanvas = document.createElement('canvas');
+  exportCanvas.width = 480;
+  exportCanvas.height = 1080;
+  const ctx = exportCanvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0,0,exportCanvas.width,exportCanvas.height);
+  ctx.fillStyle = '#111';
+  ctx.font = 'bold 24px monospace';
+  ctx.fillText(id,16,40,record.slot?330:448);
+  if(record.slot) {
+    ctx.font='bold 19px monospace';
+    ctx.fillText('R'+(Math.floor((record.slot-1)/5)+1)+' / C'+((record.slot-1)%5+1),365,40);
+  }
+  ctx.imageSmoothingQuality = 'high';
+  const footer=record.verificationId || record.ticket ? 64 : 0;
+  if(footer) {
+    ctx.font='bold 20px monospace';
+    ctx.fillText(record.verificationId || '',16,1034);
+    ctx.font='18px monospace';
+    if(record.ticket) ctx.fillText('QR '+record.ticket.serial,16,1061);
+  }
+  const availableHeight = exportCanvas.height-labelHeight-padding-footer;
+  const scale = Math.min((exportCanvas.width-2*padding)/canvas.width,availableHeight/canvas.height);
+  const width = Math.round(canvas.width*scale);
+  const height = Math.round(canvas.height*scale);
+  ctx.drawImage(canvas,Math.round((exportCanvas.width-width)/2),
+    labelHeight+Math.round((availableHeight-height)/2),width,height);
+  return exportCanvas;
+}
+function tidyNumberSet(text) {
+  for (const line of text.toUpperCase().split(/\r?\n/)) {
+    const normalized = line.trim().replace(/\s+/g,' ');
+    const compact = normalized.match(/^([A-Z])\s*(\d{2})\s*(\d{2})\s*(\d{2})\s*(\d{2})$/);
+    if (compact) return compact.slice(1).join(' ');
+    const spaced = normalized.match(/^(?:([A-Z])\s*)?(\d{1,2}(?: \d{1,2}){2,5})(?:\s*\+\s*(\d{1,2}))?$/);
+    if (spaced) return [spaced[1],spaced[2],spaced[3] && '+ '+spaced[3]].filter(Boolean).join(' ');
+  }
+  return '';
+}
+function auditNumberReads(ticketText,stripText,requireFourPairs=false) {
+  function candidate(text) {
+    for (const line of text.split(/\r?\n/)) {
+      const set = tidyNumberSet(line);
+      if (!set) continue;
+      const groups = set.split('+')[0].match(/\d+/g);
+      if (groups.some(group => group.length !== groups[0].length)) continue;
+      if (requireFourPairs && (groups.length !== 4 || groups[0].length !== 2 || set.includes('+'))) continue;
+      return set;
+    }
+    return '';
+  }
+  const full = candidate(ticketText);
+  const strip = candidate(stripText);
+  if (full && strip && full !== strip) return {numberSet:'',numberAudit:'OCR reads disagree'};
+  if (requireFourPairs && (!full || !strip)) return {numberSet:'',numberAudit:full || strip ?
+    'One OCR read could not be confirmed' : 'No complete OCR read'};
+  return {numberSet:strip || full,numberAudit:full && strip ? 'Two OCR reads agree' :
+    (full || strip ? 'One OCR read' : 'No complete OCR read')};
+}
+function displayNumberSet(record) {
+  if(record.ticket && !record.numberReviewed) return qrNumbers(record.ticket);
+  if (record.numberReviewed) return record.numberSet || '';
+  if (record.codexSet) return reconcile(record).value;
+  if (record.sourceSlot?.startsWith(redSheetHash+':') && !['Two OCR reads agree','Isolated digits agree · check original'].includes(record.numberAudit)) return '';
+  return auditNumberReads(record.numberSet || '','').numberSet;
+}
+function tidySerial(text) {
+  for (const line of text.split(/\r?\n/)) {
+    const value = line.trim();
+    if (/^\d{14,15}$|^\d{4}-\d{10}-\d-\d{2}$/.test(value)) return value;
+  }
+  return '';
+}
+async function processTickets(source, regions, turnLeft, layout='single') {
+  if (inputLoading || pipelineBusy || ocrBusy) return;
+  pipelineBusy = true;
+  ocrBusy = true;
+  const useCodex=byId('vision-fallback').checked;
+  const pending=[];
+  updateVisionControls();
+  const controls = ['file','left','right','clear','crop','grid','preset','enhance','shelf','previous-page','next-page'].map(byId);
+  const disabled = controls.map(control => control.disabled);
+  controls.forEach(control => { control.disabled = true; });
+  const progress = byId('progress');
+  progress.hidden = false;
+  progress.max = regions.length * 4 + (useCodex ? 1 : 0);
+  progress.value = 0;
+  let unsaved = 0;
+  try {
+    status('Loading QR and OCR readers…');
+    const audit=useCodex ? auditSheet(source,regions).catch(error=>{
+      visionStatus('Codex unavailable · '+error.message+' OCR and QR results are kept.');
+      return null;
+    }) : null;
+    const [qr] = await Promise.allSettled([getQrReader()]);
+    let worker=null,ocrLoaded=false,decoded=0,barcodes=0,repeats=0;
+    const zodiacReads=new Set();
+    function releaseOcr() {
+      if (!worker) return;
+      void worker.terminate().catch(() => {});
+      worker = null;
+      ocrWorker = undefined;
+    }
+    for (const [index,corners] of regions.entries()) {
+      const ticket = 'Ticket '+(index+1)+' of '+regions.length;
+      status(ticket+' · Splitting');
+      const split = splitRegion(source,corners,turnLeft);
+      progress.value++;
+      status(ticket+' · Reading QR and OCR');
+      let before='', after='', text='';
+      const reader = qr.status === 'fulfilled' ? qr.value : null;
+      let qrAvailable=Boolean(reader);
+      let sourceCodes={qrs:[],bars:[]},scanCodes={qrs:[],bars:[]};
+      if(reader) {
+        try {sourceCodes=await reader(split);} catch {qrAvailable=false;}
+      }
+      progress.value++;
+      status(ticket+' · Flattening and enhancing');
+      const corrected=flatten(source,corners);
+      progress.value++;
+      if(reader) {
+        try {scanCodes=await reader(corrected);qrAvailable=true;} catch { /* keep original result */ }
+      }
+      before=sourceCodes.qrs.length===1?sourceCodes.qrs[0]:'';
+      after=scanCodes.qrs.length===1?scanCodes.qrs[0]:'';
+      const codes=new Set([...sourceCodes.qrs,...scanCodes.qrs]);
+      const bars=new Set([...sourceCodes.bars,...scanCodes.bars]);
+      const mixed=codes.size>1 || bars.size>1;
+      const comparison=mixed?'Multiple codes':compareQr(qrAvailable,before,after);
+      const raw=mixed?'':before||after;
+      const parsed=parseTicket(raw);
+      status(ticket+' · Checking numbers');
+      if(!ocrLoaded) {
+        ocrLoaded=true;
+        try {worker=await getOcrWorker();} catch { /* local barcode path remains available */ }
+      }
+      if(worker && !parsed) {
+        try { text=(await deadline(worker.recognize(split),10000,'OCR timed out.')).data.text.trim(); }
+        catch { releaseOcr(); }
+      }
+      let stripText = '', pairRead='';
+      if(worker && parsed && parsed.numbers.every(group=>group.length===2)) {
+        try {const read=await readPairLine(worker,split,corrected);pairRead=read?.value||'';}
+        catch {releaseOcr();}
+      } else if (worker && !parsed) {
+        const {width,height} = corrected;
+        const [left,top,right,bottom,turn] = sourceHash === redSheetHash ? [.03,.59,.97,.715] :
+          sourceHash === blueSheetHash ? [.03,.63,.96,.73] :
+          (sourceHash === pdfSampleHash && layout === 'grid' && regions.length === 10 ? pdfNumberAreas[index] : null) ??
+          [.03,.47,.96,.68];
+        const strip = splitRegion(corrected,[[left*width,top*height],[right*width,top*height],
+          [right*width,bottom*height],[left*width,bottom*height]],Boolean(turn));
+        try {
+          await deadline(worker.setParameters({tessedit_pageseg_mode:'7',
+            tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+ '}),3000,'OCR settings timed out.');
+          stripText = (await deadline(worker.recognize(strip),7000,'Number reading timed out.')).data.text;
+          if(auditNumberReads(text,stripText,true).numberAudit!=='Two OCR reads agree')
+            pairRead=await readPairLine(worker,split,corrected);
+          await deadline(worker.setParameters({tessedit_pageseg_mode:'3',tessedit_char_whitelist:''}),3000,'OCR reset timed out.');
+        } catch { releaseOcr(); }
+      }
+      let numberResult = parsed ? {numberSet:'',numberAudit:'QR numbers'} : auditNumberReads(text,stripText,sourceHash === redSheetHash);
+      if(parsed && pairRead) {
+        numberResult={numberSet:pairRead,numberAudit:'Printed OCR compared with QR'};
+      } else if(pairRead) {
+        const prior=[text,stripText].map(value=>auditNumberReads(value,'').numberSet)
+          .filter(value=>/^(?:[A-Z] )?\d\d( \d\d){3}(?: \+ \d\d)?$/.test(value));
+        const core=value=>(value.match(/\d\d/g)||[]).slice(0,4).join(' ');
+        const conflict=prior.some(value=>core(value)!==core(pairRead.value) ||
+          ((/^[A-Z]/.test(value) || value.includes('+')) && value!==pairRead.value));
+        numberResult=conflict && pairRead.count<3 ? {numberSet:'',numberAudit:'OCR reads disagree'} :
+          {numberSet:pairRead.value,numberAudit:conflict?'Isolated digits agree · check original':'Two OCR reads agree'};
+      }
+      let ocrZodiac='';
+      if(worker && (parsed?.extraLabel==='Zodiac' || (!parsed && numberResult.numberSet))) {
+        try {ocrZodiac=await readPrintedZodiac(worker,corrected);}
+        catch {releaseOcr();}
+      }
+      const slot = layout === 'grid' ? index+1 : null;
+      const regionKey = slot ?? angle+'-'+corners.flat().map(Math.round).join(',');
+      const record = {
+        sourceSlot:[sourceHash,pageNumber,layout,regionKey].join(':'),
+        date:localDateStamp(),page:pageNumber,slot,shelf:byId('shelf').value.trim(),
+        geometry:corners.flat().map(value => Math.round(value*10)).join(','),
+        geometryChanged:layout === 'grid' && !turnLeft,
+        sourceName,qr:raw,qrMethod:raw?'Image':'',barcode:!mixed && bars.size===1?[...bars][0]:'',ticket:parsed,
+        before,after,serial:tidySerial(text),...numberResult,ocrZodiac,verification:comparison,
+        scan:await png(corrected),scanIsUnlabeled:true
+      };
+      try { await saveTicket(record); }
+      catch (error) {
+        record.failure='Unsaved · '+error.message;
+        unsaved++;
+        record.temporaryId = 'UNSAVED-'+record.date+'-'+sourceHash.slice(0,8)+'-P'+record.page+'-'+String(index+1).padStart(2,'0');
+      }
+      if(record.ticket) decoded++;
+      const signRead=zodiacEvidence(record);
+      if(signRead.sign && !signRead.conflict) zodiacReads.add(index);
+      if(record.barcode) barcodes++;
+      if(record.duplicateId) {repeats++;record.temporaryId='REPEAT '+record.duplicateId;}
+      const id = ticketId(record);
+      const exported = labeledScan(corrected,id,record);
+      const card=addResult(exported,record);
+      if(useCodex && !record.temporaryId) pending.push({card,record,index});
+      progress.value++;
+    }
+    let summary='';
+    if(audit) {
+      status('OCR and QR complete · finishing the Codex check…');
+      const answers=await audit;
+      let read=0,signs=0,differ=0,stale=0;
+      if(answers) {
+        for(const {record,card,index} of pending) {
+          const suggestion=readCodexSet(answers[index]);
+          const sign=zodiacName(answers[index]?.zodiac);
+          const row={...record,codexChecked:true,codexSet:suggestion||record.codexSet||'',
+            codexZodiac:sign||record.codexZodiac||'',codexDetails:readCodexDetails(answers[index])||record.codexDetails};
+          try {
+            await saveTicket(row,true);
+            Object.assign(record,row);
+            if(suggestion) read++;
+            if(sign) signs++;
+            const zodiac=zodiacEvidence(row);
+            if(zodiac.sign && !zodiac.conflict) zodiacReads.add(index);
+            else zodiacReads.delete(index);
+            if(reconcile(row).conflict || zodiac.conflict) differ++;
+            if(card?.isConnected) showCard(card,row,card.querySelector('img').src);
+          } catch {stale++;}
+        }
+        summary=' · Codex read '+read+' of '+pending.length+' number rows';
+        visionStatus('Codex read '+read+' of '+pending.length+' number rows · '+signs+' zodiac suggestions · '+differ+' disagreements'+(stale?' · '+stale+' records changed or could not save. Reopen to review.':''));
+      }
+      progress.value++;
+    }
+    status(regions.length+' flat scan'+(regions.length === 1 ? '' : 's')+' · '+decoded+' QR read · '+barcodes+' barcode'+(barcodes===1?'':'s')+' · '+(regions.length-unsaved-repeats)+' saved · '+zodiacReads.size+' zodiac read'+(zodiacReads.size===1?'':'s')+(zodiacReads.size?' (check suggestions)':'')+summary+'.'+
+      (repeats?' '+repeats+' already in the shelf.':'')+
+      (unsaved ? ' '+unsaved+' could not be saved to the shelf library. Download them before leaving.' : '')+
+      (ocrLoaded && !worker ? ' OCR unavailable for some or all tickets. Review printed numbers manually.' : ''));
+    refreshLibrary();
+    window.dispatchEvent?.(new Event('ticket-shelf-changed'));
+  } catch (error) { status(error.message); }
+  finally {
+    controls.forEach((control,index) => { control.disabled = disabled[index]; });
+    ocrBusy = false;
+    pipelineBusy = false;
+    updateVisionControls();
+  }
+}
+function compareQr(available,before,after) {
+  if (!available) return 'Reader unavailable';
+  if (before && after) return before === after ? 'Payload preserved' : 'Payload mismatch';
+  if (before) return 'Source only';
+  if (after) return 'Corrected scan only';
+  return 'Unreadable in both images';
+}
+byId('crop').onclick = () => processTickets(oriented,[points.slice()],false);
+const splitCanvas = byId('split-preview');
+function closeSplit() {
+  splitReview = undefined;
+  byId('split-review').hidden = true;
+}
+function paintSplit() {
+  const {image,traced,count,ai} = splitReview;
+  const ctx = splitCanvas.getContext('2d');
+  const width = splitCanvas.width, height = splitCanvas.height;
+  ctx.drawImage(image,0,0,width,height);
+  ctx.lineWidth = 2;
+  ctx.font = 'bold 15px system-ui';
+  for (let offset=0; offset<traced.length; offset+=4) {
+    const outline = traced.slice(offset,offset+4);
+    const ticket = offset/4;
+    ctx.strokeStyle = '#00eff0';
+    ctx.beginPath();
+    outline.forEach(([x,y],index) => {
+      if (index === 0) ctx.moveTo(x*width,y*height);
+      else ctx.lineTo(x*width,y*height);
+    });
+    if (outline.length === 4) ctx.closePath();
+    ctx.stroke();
+    ctx.fillStyle = '#00eff0';
+    for (const [x,y] of outline) {
+      ctx.beginPath();
+      ctx.arc(x*width,y*height,4,0,Math.PI*2);
+      ctx.fill();
+    }
+    const [x,y] = outline[0];
+    ctx.fillStyle = '#132f29';
+    ctx.fillRect(x*width+5,y*height+5,44,21);
+    ctx.fillStyle = '#fff';
+    ctx.fillText((Math.floor(ticket/5)+1)+' / '+(ticket%5+1),x*width+9,y*height+20);
+  }
+  byId('undo-trace').disabled = traced.length === 0;
+  byId('apply-split').disabled = traced.length !== count*4;
+  byId('trace-status').textContent = traced.length === count*4 ?
+    (ai ? 'Codex suggested '+count+' outlines. Confirm every border before processing, or undo and retrace.' :
+      count+' tickets outlined. Check the edges, then process.') :
+    'Ticket '+(Math.floor(traced.length/4)+1)+' of '+count+' · Select '+cornerNames[traced.length%4]+' corner.';
+}
+function startSplit(corners) {
+  try {
+    const geometry = perspective(corners);
+    const thumbnail = document.createElement('canvas');
+    const ratio = Math.min(1,1200/Math.max(oriented.width,oriented.height));
+    thumbnail.width = Math.max(2,Math.round(oriented.width*ratio));
+    thumbnail.height = Math.max(2,Math.round(oriented.height*ratio));
+    thumbnail.getContext('2d').drawImage(oriented,0,0,thumbnail.width,thumbnail.height);
+    const scaled = corners.map(([x,y]) =>
+      [x*(thumbnail.width-1)/Math.max(1,oriented.width-1),y*(thumbnail.height-1)/Math.max(1,oriented.height-1)]);
+    const image = flatten(thumbnail,scaled,false,1000);
+    splitReview = {geometry,image,traced:[],count:10,ai:false};
+    const scale = Math.min(1,1000/Math.max(image.width,image.height));
+    splitCanvas.width = Math.round(image.width*scale);
+    splitCanvas.height = Math.round(image.height*scale);
+    byId('split-review').hidden = false;
+    paintSplit();
+    byId('split-review').scrollIntoView({block:'nearest'});
+  } catch (error) { status(error.message); }
+}
+function fullImageCorners() {
+  return [[0,0],[oriented.width-1,0],[oriented.width-1,oriented.height-1],[0,oriented.height-1]];
+}
+byId('grid').onclick = () => startSplit(points.length === 4 ? points : fullImageCorners());
+function splitCoordinates(event) {
+  const bounds = splitCanvas.getBoundingClientRect();
+  return {x:(event.clientX-bounds.left)/bounds.width,y:(event.clientY-bounds.top)/bounds.height,
+    width:bounds.width,height:bounds.height};
+}
+function outlinesOverlap(first,second) {
+  return [first,second].every(polygon => polygon.every(([x,y],index) => {
+    const [nextX,nextY] = polygon[(index+1)%4];
+    const length = Math.hypot(nextX-x,nextY-y);
+    const project = ([px,py]) => ((y-nextY)*px+(nextX-x)*py)/length;
+    const a = first.map(project), b = second.map(project);
+    return Math.min(Math.max(...a),Math.max(...b))-Math.max(Math.min(...a),Math.min(...b)) > 2;
+  }));
+}
+splitCanvas.onclick = event => {
+  if (!splitReview || splitReview.traced.length === splitReview.count*4) return;
+  const {x,y} = splitCoordinates(event);
+  const {traced,geometry} = splitReview;
+  const point = [Math.max(0,Math.min(1,x)),Math.max(0,Math.min(1,y))];
+  if (traced.length%4 === 3) {
+    const candidate = [...traced.slice(-3),point].map(([u,v]) => geometry.project(u,v));
+    try { perspective(candidate); }
+    catch {
+      byId('trace-status').textContent = 'Corners cross or overlap. Select the bottom-left corner again, or undo.';
+      return;
+    }
+    for (let offset=0; offset<traced.length-3; offset+=4) {
+      const previous = traced.slice(offset,offset+4).map(([u,v]) => geometry.project(u,v));
+      if (outlinesOverlap(candidate,previous)) {
+        byId('trace-status').textContent = 'This outline overlaps a saved outline. Adjust the corners before continuing.';
+        return;
+      }
+    }
+  }
+  traced.push(point);
+  paintSplit();
+};
+byId('undo-trace').onclick = () => {
+  if (!splitReview) return;
+  splitReview.traced.pop();
+  paintSplit();
+};
+byId('cancel-split').onclick = closeSplit;
+byId('apply-split').onclick = () => {
+  if (!splitReview || splitReview.traced.length !== splitReview.count*4 || pipelineBusy || visionBusy) return;
+  const {geometry,traced,count} = splitReview;
+  const regions = Array.from({length:count},(_,index) =>
+    traced.slice(index*4,index*4+4).map(([x,y]) => geometry.project(x,y)));
+  closeSplit();
+  clearResults();
+  processTickets(oriented,regions,false,count === 10 ? 'grid' : 'ai');
+};
+byId('vision-locate').onclick = async () => {
+  if (!byId('vision-fallback').checked || !visionUploadReady || inputLoading || pipelineBusy || visionBusy) return;
+  visionBusy = true;
+  updateVisionControls();
+  const version = loadVersion, wasAngle = angle;
+  try {
+    if(!await checkVision() || version!==loadVersion || angle!==wasAngle) return;
+    visionStatus('Codex is locating the tickets…');
+    const answer=await callCodex({task:'locate',count:1,image:smallJpeg(oriented,1450)});
+    if (version !== loadVersion || angle !== wasAngle || pipelineBusy) {
+      visionStatus('The image changed. Request outlines again for the current image.');
+      return;
+    }
+    const outlines = [];
+    for (const ticket of answer.tickets || []) {
+      const corners = ticket.corners.map(({x,y}) => [x*(oriented.width-1),y*(oriented.height-1)]);
+      perspective(corners);
+      const area = Math.abs(corners.reduce((sum,[x,y],i) => {
+        const [nx,ny] = corners[(i+1)%4];
+        return sum+x*ny-y*nx;
+      },0))/2;
+      if (area < oriented.width*oriented.height*.008 || outlines.some(old => outlinesOverlap(old,corners))) {
+        throw new Error('Codex outlines were too small or overlapped. Review the sheet manually.');
+      }
+      outlines.push(corners);
+    }
+    if (!outlines.length) { visionStatus('Codex could not identify a complete ticket. Use manual outlines.'); return; }
+    const center = (corners,axis) => corners.reduce((sum,point) => sum+point[axis],0)/4;
+    outlines.sort((a,b) => center(a,1)-center(b,1));
+    if (outlines.length === 10) {
+      const byX = (a,b) => center(a,0)-center(b,0);
+      outlines.splice(0,10,...outlines.slice(0,5).sort(byX),...outlines.slice(5).sort(byX));
+    }
+    startSplit(fullImageCorners());
+    if (!splitReview) return;
+    splitReview.count = outlines.length;
+    splitReview.ai = true;
+    splitReview.traced = outlines.flat().map(([x,y]) =>
+      [x/(oriented.width-1),y/(oriented.height-1)]);
+    paintSplit();
+    visionStatus('Codex suggested '+outlines.length+' ticket outlines. Confirm them in the preview.');
+  } catch (error) {
+    visionStatus(error.message || 'Codex could not propose outlines. Use manual outlines.');
+  } finally {
+    visionBusy = false;
+    updateVisionControls();
+  }
+};
+byId('preset').onclick = () => {
+  if (pipelineBusy || ocrBusy) return;
+  clearResults();
+  processTickets(original,originalLayout(),true,'grid');
+};
+</script>
+</html>

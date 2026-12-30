@@ -1,0 +1,16 @@
+{
+  "name": "@sira/ticket-scanner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser ticket scanner with optional local Codex review",
+  "type": "module",
+  "exports": {
+    ".": {"types":"./index.d.ts","import":"./index.js"},
+    "./local": {"types":"./local/review.d.ts","import":"./local/review.js"},
+    "./assets/*":"./assets/*"
+  },
+  "files": ["index.js","core.js","index.d.ts","assets/","demo/","local/","test.mjs","Start Mac.command","README.md","THIRD-PARTY.md"],
+  "scripts": {"test":"node test.mjs","start":"node demo/server.js"},
+  "engines": {"node":">=22"},
+  "license": "UNLICENSED"
+}

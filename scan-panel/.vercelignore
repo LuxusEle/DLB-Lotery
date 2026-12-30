@@ -1,0 +1,8 @@
+api/
+scanner-server.mjs
+codex-reader.mjs
+*.cmd
+*-check.mjs
+README.md
+public/
+node_modules/

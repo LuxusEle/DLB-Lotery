@@ -1,0 +1,10 @@
+/tmp/
+/output/
+node_modules/
+.vercel/
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite3
+__pycache__/

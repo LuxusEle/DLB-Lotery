@@ -1,0 +1,16 @@
+{
+  "name": "scan-straightener",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && node scanner-server.mjs",
+    "test": "node production-check.mjs && node vision-check.mjs && node data-check.mjs && node helper-check.mjs && node results-check.mjs"
+  },
+  "dependencies": {
+    "pdfjs-dist": "4.10.38",
+    "zxing-wasm": "3.1.9"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "6.2.4"
+  }
+}
